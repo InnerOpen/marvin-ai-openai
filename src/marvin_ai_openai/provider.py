@@ -144,10 +144,3 @@ class OpenAIProvider(AIProvider):
     def embed(self, texts: list[str], model: str) -> list[list[float]]:
         resp = self._client().embeddings.create(model=model, input=texts)
         return [d.embedding for d in resp.data]
-
-    def test_connection(self) -> tuple[bool, str]:
-        try:
-            models = self.list_models()
-            return True, f"Connected — {len(models)} models available"
-        except Exception as e:  # noqa: BLE001 — reported to the admin, never raised
-            return False, str(e)

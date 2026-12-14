@@ -7,11 +7,9 @@ counts the run as unpriced). A new model's price is a release of this package, n
 
 from marvin_integration_sdk.ai import ModelPrice
 
-
-def _price(input_per_1m: float, output_per_1m: float) -> ModelPrice:
-    """A model's price with OpenAI's cache rate: a prompt token its automatic cache served is a tenth of the input
-    rate (``cache_read_input_token_cost`` in LiteLLM's feed, 2026-10-14); there is no write premium."""
-    return ModelPrice(input_per_1m=input_per_1m, output_per_1m=output_per_1m, cached_input_per_1m=round(input_per_1m * 0.1, 6))
+# OpenAI's cache rate: a prompt token its automatic cache served is a tenth of the input rate
+# (``cache_read_input_token_cost`` in LiteLLM's feed, 2026-10-14); there is no write premium. That is ``cache_priced``'s default.
+from marvin_integration_sdk.ai import cache_priced as _price
 
 
 def _image_price(image_input_per_1m: float, image_output_per_1m: float, image_cached_per_1m: float) -> ModelPrice:
