@@ -7,7 +7,6 @@ Responses API, which needs an ``api_version`` that has it.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from typing import Any
 
@@ -99,17 +98,12 @@ class AzureOpenAIProvider(AIProvider):
             )
 
     def complete_structured(self, messages: list[Message], model: str, output_schema: dict, options: CompletionOptions | None = None) -> dict:
-        resp = create_chat_completion(
-            self._client(),
-            model,
-            options or CompletionOptions(),
-            messages=chat_messages(messages),
-            response_format={"type": "json_schema", "json_schema": {"name": "output", "schema": output_schema}},
-        )
-        return json.loads(resp.choices[0].message.content or "{}")
-
-    # execute_operation: the SDK default (complete, then parse the JSON answer). JSON-schema output needs an
-    # api_version newer than the default, so operations don't depend on it.
+        # execute_operation is the SDK default (complete, then parse the JSON answer): JSON-schema output needs an
+        # api_version newer than the default, so operations don't depend on it, and the check mustn't either.
+        parsed, result = self.execute_operation(messages, model, output_schema, options)
+        if parsed == {"raw": result.content}:
+            raise ValueError(f"{model} did not answer with JSON")
+        return parsed
 
     def list_models(self) -> list[str]:
         try:
