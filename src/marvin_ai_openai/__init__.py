@@ -11,7 +11,6 @@ from .azure import AzureOpenAIProvider
 from .provider import OpenAIProvider
 
 __all__ = ["AzureOpenAIProvider", "OpenAIProvider", "azure_plugin", "plugin"]
-__version__ = "0.1.0"
 
 plugin = AIProviderPlugin(
     slug="openai", name="OpenAI", provider=OpenAIProvider, description="OpenAI's API (Responses), or an OpenAI-compatible server."
