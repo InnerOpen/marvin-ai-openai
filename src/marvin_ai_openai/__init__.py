@@ -1,8 +1,8 @@
 """OpenAI for Marvin: the OpenAI API (and OpenAI-compatible servers) and Azure OpenAI, as AI provider plugins.
 
-Two entry points in ``marvin.ai_providers``: ``openai`` and ``azure``. Each replaces Marvin core's
-built-in provider of the same slug, and reads the same settings (``OPENAI_API_KEY``, ``OPENAI_BASE_URL``;
-``AZURE_API_KEY``, ``AZURE_BASE_URL``, ``AZURE_API_VERSION``) or a workspace's own key.
+Two entry points in ``marvin.ai_providers``: ``openai`` and ``azure``. Each reads its platform settings
+(``OPENAI_API_KEY``, ``OPENAI_BASE_URL``; ``AZURE_API_KEY``, ``AZURE_BASE_URL``, ``AZURE_API_VERSION``) or a
+workspace's own key.
 """
 
 from marvin_integration_sdk.ai import AIProviderPlugin

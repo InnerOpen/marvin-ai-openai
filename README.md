@@ -16,25 +16,14 @@ No model names are coded anywhere except the price table: a new model works the 
 
 ## Install
 
-Marvin installs site-wide plugins at pod start from the chart's `plugins.packages` list. Only a
-platform admin installs plugins; every workspace can then pick the provider in **Settings → AI**.
+This plugin is baked into the Marvin backend image (the `plugins` group in Marvin's `pyproject.toml`, pinned
+to a release tag), so there is nothing to install. Only a platform admin changes what the image holds; every
+workspace can then pick the provider in **Settings → AI**. To change the version, move the pin in Marvin.
+An entry in the chart's `plugins.packages` for a package the image already has is dropped in favour of the
+image's copy.
 
-```yaml
-plugins:
-  packages:
-    - https://github.com/InnerOpen/marvin-integration-sdk/archive/refs/heads/develop.tar.gz
-    - https://github.com/InnerOpen/marvin-ai-openai/archive/refs/heads/main.tar.gz
-```
-
-Requires Marvin with the AI provider contract (`marvin-integration-sdk` 0.8+). Marvin core still has
-built-in `openai` and `azure` providers; once this plugin is installed it **replaces** them (the log
-says `AI provider plugin 'openai' replaces core's built-in 'openai'`) and reads the same settings, so
-nothing else changes. **Admin → Plugins** lists `marvin-ai-openai` with kind *AI provider*.
-
-> pip puts `openai` and its dependencies (`httpx`, `pydantic`, `pydantic-core`, `anyio`, `jiter`…)
-> into the plugins volume, and `PYTHONPATH` comes before the image's site-packages, so those copies
-> replace the image's own versions at runtime. Until the chart drops packages the image already has,
-> check that the versions pip picks match Marvin's lock before installing this in production.
+It registers in the `marvin.ai_providers` entry-point group under the slugs `openai` and `azure`. Marvin core ships no AI
+provider of its own. **Admin → Plugins** lists `marvin-ai-openai` with kind *AI provider*.
 
 ## Settings
 
