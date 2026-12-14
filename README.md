@@ -43,9 +43,9 @@ Platform credentials (every workspace in *platform* credential mode):
 | Provider | Setting | |
 |---|---|---|
 | openai | `OPENAI_API_KEY` | secret, masked |
-| openai | `OPENAI_BASE_URL` | optional: an OpenAI-compatible server |
+| openai | `OPENAI_BASE_URL` | optional: an OpenAI-compatible server. Redirects aren't followed, so give its final address |
 | azure | `AZURE_API_KEY` | secret, masked |
-| azure | `AZURE_BASE_URL` | required: `https://<resource>.openai.azure.com` |
+| azure | `AZURE_BASE_URL` | required: `https://<resource>.openai.azure.com`. Redirects aren't followed |
 | azure | `AZURE_API_VERSION` | default `2024-02-01` |
 
 A workspace in *workspace* credential mode uses its own key (a workspace secret) and, for Azure, a

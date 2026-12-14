@@ -37,6 +37,7 @@ class AzureOpenAIProvider(OpenAIProvider):
         self._base_url = base_url
         self._api_version = api_version
         self._client_options = client_options
+        self._http_client = None
         self._responses = False  # Chat Completions, unless a deployment needs Responses for tools
 
     @classmethod
@@ -48,7 +49,7 @@ class AzureOpenAIProvider(OpenAIProvider):
     def _client(self):
         import openai
 
-        return openai.AzureOpenAI(api_key=self._api_key, azure_endpoint=self._base_url, api_version=self._api_version, **self._client_options)
+        return openai.AzureOpenAI(api_key=self._api_key, azure_endpoint=self._base_url, api_version=self._api_version, **self._options())
 
     # JSON-schema output needs an api_version newer than the default, so an operation is a plain completion whose
     # JSON answer is parsed (the SDK's default), and the structured-answer check takes the same path.

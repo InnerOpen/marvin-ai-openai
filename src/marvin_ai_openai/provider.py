@@ -64,6 +64,7 @@ class OpenAIProvider(AIProvider):
         self._api_key = api_key
         self._base_url = base_url
         self._client_options = client_options
+        self._http_client = None
         self._responses = not base_url or OFFICIAL_HOST in base_url
 
     @classmethod
@@ -73,7 +74,19 @@ class OpenAIProvider(AIProvider):
     def _client(self):
         import openai
 
-        return openai.OpenAI(api_key=self._api_key, base_url=self._base_url, **self._client_options)
+        return openai.OpenAI(api_key=self._api_key, base_url=self._base_url, **self._options())
+
+    def _options(self) -> dict[str, Any]:
+        """The SDK client's options. With a base URL, its HTTP client doesn't follow redirects: Marvin checks the address a
+        workspace configures, not wherever that server points next. It can't tell that one from an operator's, so both are
+        treated alike; OpenAI's own endpoint keeps the SDK's client."""
+        if not self._base_url or "http_client" in self._client_options:
+            return self._client_options
+        if self._http_client is None:
+            import openai
+
+            self._http_client = openai.DefaultHttpxClient(follow_redirects=False)
+        return {**self._client_options, "http_client": self._http_client}
 
     def complete(self, messages: list[Message], model: str, options: CompletionOptions | None = None) -> CompletionResult:
         opts = options or CompletionOptions()
