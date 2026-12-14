@@ -41,14 +41,6 @@ OFFICIAL_HOST = "api.openai.com"
 NON_CHAT_MARKERS = ("embedding", "tts", "whisper", "transcribe", "dall-e", "image", "moderation", "audio", "realtime", "davinci", "babbage")
 
 
-def openai_client(cls_name: str, **kwargs):
-    try:
-        import openai
-    except ImportError:
-        raise ImportError("The OpenAI SDK is not installed (pip install marvin-ai-openai brings it).") from None
-    return getattr(openai, cls_name)(**kwargs)
-
-
 class OpenAIProvider(AIProvider):
     provider_type = "openai"
     logo = "openai.svg"  # the OpenAI mark: Marvin shows it beside the provider's name
@@ -79,7 +71,9 @@ class OpenAIProvider(AIProvider):
         return cls(api_key=values.get("api_key") or "", base_url=values.get("base_url") or None)
 
     def _client(self):
-        return openai_client("OpenAI", api_key=self._api_key, base_url=self._base_url, **self._client_options)
+        import openai
+
+        return openai.OpenAI(api_key=self._api_key, base_url=self._base_url, **self._client_options)
 
     def complete(self, messages: list[Message], model: str, options: CompletionOptions | None = None) -> CompletionResult:
         opts = options or CompletionOptions()
@@ -112,9 +106,6 @@ class OpenAIProvider(AIProvider):
         return response_result(
             create_response(client, model, opts, input=response_input(messages), tools=response_tools(tools), tool_choice=tool_choice)
         )
-
-    def complete_structured(self, messages: list[Message], model: str, output_schema: dict, options: CompletionOptions | None = None) -> dict:
-        return self.execute_operation(messages, model, output_schema, options)[0]
 
     def execute_operation(self, messages, model, output_schema, options=None):
         opts = options or CompletionOptions()

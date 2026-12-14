@@ -152,17 +152,21 @@ def json_schema_format(output_schema: dict) -> dict:
     return {"format": {"type": "json_schema", "name": "output", "schema": output_schema, "strict": False}}
 
 
+def _arguments(raw: str | None) -> dict:
+    """A tool call's arguments from the model's JSON text; a text that isn't JSON gives none."""
+    try:
+        return json.loads(raw or "{}")
+    except json.JSONDecodeError:
+        return {}
+
+
 def response_result(resp) -> CompletionResult:
     """A Responses API answer as Marvin's CompletionResult (text, tool calls, usage, why it stopped)."""
     tool_calls: list[ToolCall] = []
     for item in resp.output or []:
         if getattr(item, "type", None) != "function_call":
             continue
-        try:
-            args = json.loads(item.arguments or "{}")
-        except json.JSONDecodeError:
-            args = {}
-        tool_calls.append(ToolCall(id=item.call_id, name=item.name, arguments=args))
+        tool_calls.append(ToolCall(id=item.call_id, name=item.name, arguments=_arguments(item.arguments)))
     incomplete = getattr(getattr(resp, "incomplete_details", None), "reason", None)
     return CompletionResult(
         content=resp.output_text or "",
@@ -223,11 +227,7 @@ def chat_result(resp) -> CompletionResult:
     choice = resp.choices[0]
     tool_calls: list[ToolCall] = []
     for tc in choice.message.tool_calls or []:
-        try:
-            args = json.loads(tc.function.arguments or "{}")
-        except json.JSONDecodeError:
-            args = {}
-        tool_calls.append(ToolCall(id=tc.id, name=tc.function.name, arguments=args))
+        tool_calls.append(ToolCall(id=tc.id, name=tc.function.name, arguments=_arguments(tc.function.arguments)))
     return CompletionResult(
         content=choice.message.content or "",
         prompt_tokens=resp.usage.prompt_tokens,

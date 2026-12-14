@@ -1,8 +1,8 @@
 """Azure OpenAI: the same models behind an Azure resource, through Chat Completions.
 
-It shares openai_api with the OpenAI provider (request parameters learned from a 400, the message
-shapes). A deployment that refuses tools while it reasons moves that deployment's tool calls to the
-Responses API, which needs an ``api_version`` that has it.
+It is the OpenAI provider with its own client, credentials, prices and model listing. A deployment that
+refuses tools while it reasons moves that deployment's tool calls to the Responses API, which needs an
+``api_version`` that has it.
 """
 
 from __future__ import annotations
@@ -10,36 +10,15 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from marvin_integration_sdk.ai import (
-    API_KEY,
-    AIProvider,
-    CompletionOptions,
-    CompletionResult,
-    Credential,
-    Message,
-    ToolDefinition,
-)
+from marvin_integration_sdk.ai import API_KEY, AIProvider, Credential
 
-from .openai_api import (
-    TOOL_CHOICES,
-    NeedsResponsesAPI,
-    chat_messages,
-    chat_result,
-    chat_tools,
-    create_chat_completion,
-    create_response,
-    needs_responses,
-    response_input,
-    response_result,
-    response_tools,
-)
 from .prices import AZURE_PRICES
-from .provider import openai_client
+from .provider import OpenAIProvider
 
 DEFAULT_API_VERSION = "2024-02-01"
 
 
-class AzureOpenAIProvider(AIProvider):
+class AzureOpenAIProvider(OpenAIProvider):
     provider_type = "azure"
     logo = "azure.svg"  # the Azure mark: Marvin shows it beside the provider's name
     display_name = "Azure OpenAI"
@@ -48,18 +27,17 @@ class AzureOpenAIProvider(AIProvider):
         Credential("base_url", "Endpoint", required=True, help="https://<resource>.openai.azure.com"),
         Credential("api_version", "API version", default=DEFAULT_API_VERSION),
     )
-    supports_vision = True
-    supports_structured_output = True
-    supports_embeddings = True
-    supports_tool_calls = True
     prices = AZURE_PRICES
-    default_embedding_model = "text-embedding-3-small"
+    # A deployment has whatever name its owner gave it, so there is no model to default to or suggest.
+    default_model = AIProvider.default_model
+    suggested_models = AIProvider.suggested_models
 
     def __init__(self, api_key: str, base_url: str, api_version: str = DEFAULT_API_VERSION, **client_options: Any) -> None:
         self._api_key = api_key
         self._base_url = base_url
         self._api_version = api_version
         self._client_options = client_options
+        self._responses = False  # Chat Completions, unless a deployment needs Responses for tools
 
     @classmethod
     def from_credentials(cls, values: Mapping[str, Any]) -> AzureOpenAIProvider:
@@ -68,52 +46,19 @@ class AzureOpenAIProvider(AIProvider):
         )
 
     def _client(self):
-        return openai_client(
-            "AzureOpenAI", api_key=self._api_key, azure_endpoint=self._base_url, api_version=self._api_version, **self._client_options
-        )
+        import openai
 
-    def complete(self, messages: list[Message], model: str, options: CompletionOptions | None = None) -> CompletionResult:
-        return chat_result(create_chat_completion(self._client(), model, options or CompletionOptions(), messages=chat_messages(messages)))
+        return openai.AzureOpenAI(api_key=self._api_key, azure_endpoint=self._base_url, api_version=self._api_version, **self._client_options)
 
-    def complete_with_tools(
-        self,
-        messages: list[Message],
-        model: str,
-        tools: list[ToolDefinition],
-        options: CompletionOptions | None = None,
-        tool_choice: str = "auto",
-    ) -> CompletionResult:
-        opts = options or CompletionOptions()
-        client = self._client()
-        choice = TOOL_CHOICES.get(tool_choice, "auto")
-        try:
-            if needs_responses(model):
-                raise NeedsResponsesAPI(model)
-            return chat_result(
-                create_chat_completion(client, model, opts, messages=chat_messages(messages), tools=chat_tools(tools), tool_choice=choice)
-            )
-        except NeedsResponsesAPI:
-            return response_result(
-                create_response(client, model, opts, input=response_input(messages), tools=response_tools(tools), tool_choice=choice)
-            )
-
-    def complete_structured(self, messages: list[Message], model: str, output_schema: dict, options: CompletionOptions | None = None) -> dict:
-        # execute_operation is the SDK default (complete, then parse the JSON answer): JSON-schema output needs an
-        # api_version newer than the default, so operations don't depend on it, and the check mustn't either.
-        parsed, result = self.execute_operation(messages, model, output_schema, options)
-        if parsed == {"raw": result.content}:
-            raise ValueError(f"{model} did not answer with JSON")
-        return parsed
+    # JSON-schema output needs an api_version newer than the default, so an operation is a plain completion whose
+    # JSON answer is parsed (the SDK's default), and the structured-answer check takes the same path.
+    execute_operation = AIProvider.execute_operation
 
     def list_models(self) -> list[str]:
         try:
             return [m.id for m in self._client().models.list().data]
         except Exception:  # noqa: BLE001 — an Azure key may not list models; deployments still work
             return []
-
-    def embed(self, texts: list[str], model: str) -> list[list[float]]:
-        resp = self._client().embeddings.create(model=model, input=texts)
-        return [d.embedding for d in resp.data]
 
     def test_connection(self) -> tuple[bool, str]:
         try:
